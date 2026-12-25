@@ -116,7 +116,7 @@ export function SettingsView() {
         </h2>
         <Field
           label="Claude Code の場所"
-          help="このMacの Claude Code を裏で呼び、一手ごとの解説と講評を書かせます。Claude のプランの利用上限を消費します。"
+          help="このMacの Claude Code を裏で呼び、悪い手の解説、頼まれた解説とヒント、終局後の講評を書かせます。Claude のプランの利用上限を消費します。"
         >
           <div className={styles.pathRow}>
             <code className={styles.path}>{settings.claudePath ?? "見つかりません"}</code>
@@ -128,7 +128,7 @@ export function SettingsView() {
           </div>
         </Field>
         <Field
-          label="一手ごとの解説"
+          label="解説の速さ"
           help={
             settings.coachSpeed === "fast"
               ? "Haiku で短く速く書きます。"
@@ -136,7 +136,7 @@ export function SettingsView() {
           }
         >
           <Segmented<CoachSpeed>
-            label="一手ごとの解説"
+            label="解説の速さ"
             value={settings.coachSpeed}
             onChange={(coachSpeed) => void update({ coachSpeed })}
             options={[
