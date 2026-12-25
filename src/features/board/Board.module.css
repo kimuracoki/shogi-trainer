@@ -1,0 +1,268 @@
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--cell) * 0.12);
+}
+
+.boardRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.files {
+  display: flex;
+  height: calc(var(--cell) * 0.4);
+  font-size: max(14px, calc(var(--cell) * 0.26));
+  color: var(--board-label);
+  line-height: 1;
+}
+
+.files span {
+  flex: 1;
+  text-align: center;
+}
+
+.boardWithRanks {
+  display: flex;
+}
+
+.board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(9, auto);
+  background: var(--board);
+  border: 2px solid var(--board-line);
+  border-radius: 2px;
+  box-sizing: content-box;
+}
+
+.ranks {
+  display: flex;
+  flex-direction: column;
+  padding-left: calc(var(--cell) * 0.1);
+  font-size: max(14px, calc(var(--cell) * 0.26));
+  color: var(--board-label);
+  line-height: 1;
+}
+
+.ranks span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.square {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--board-line);
+  border-bottom: 1px solid var(--board-line);
+}
+
+.square:nth-child(9n) {
+  border-right: none;
+}
+
+.square:nth-last-child(-n + 9 of .square) {
+  border-bottom: none;
+}
+
+.last {
+  background: var(--square-last);
+}
+
+.selected {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.hint {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.targetMark {
+  position: absolute;
+  width: 26%;
+  height: 26%;
+  border-radius: 50%;
+  background: var(--square-target);
+  pointer-events: none;
+}
+
+.captureMark {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  border: 3px solid var(--square-target);
+  pointer-events: none;
+}
+
+.piece {
+  width: 86%;
+  height: 90%;
+  pointer-events: none;
+}
+
+.upsideDown {
+  transform: rotate(180deg);
+}
+
+.pieceBody {
+  fill: var(--piece);
+  stroke: var(--piece-edge);
+  stroke-width: 3;
+}
+
+.pieceText {
+  font-family: var(--font-piece);
+  font-size: 58px;
+  font-weight: 600;
+  fill: var(--piece-text);
+}
+
+.promoted {
+  fill: var(--piece-promoted);
+}
+
+.arrowLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.arrow {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.arrowHead {
+  fill: var(--accent);
+}
+
+.dropRing {
+  fill: none;
+  stroke: var(--accent);
+}
+
+.hand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--cell) * 1.25);
+}
+
+.handEnd {
+  flex-direction: row-reverse;
+}
+
+.handLabel {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.handLabelTurn {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.handPieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.handEnd .handPieces {
+  flex-direction: row-reverse;
+}
+
+.handEmpty {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.handPiece {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--cell) * 0.95);
+  height: calc(var(--cell) * 1.05);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.handPiece:disabled {
+  cursor: default;
+}
+
+.handPiece:not(:disabled):hover {
+  background: var(--surface-sunken);
+}
+
+.handCount {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.chooserBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.chooser {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 24%);
+}
+
+.chooserButton {
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: calc(var(--cell) * 1.09);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.chooserButton:hover {
+  background: var(--surface-sunken);
+}
+
+.chooserButton .piece {
+  width: 80%;
+  height: 84%;
+}

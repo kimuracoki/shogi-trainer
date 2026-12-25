@@ -1,0 +1,185 @@
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr var(--panel-width);
+}
+
+.boardArea {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-2) var(--space-5) var(--space-5);
+}
+
+.panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.slider {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.coach {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-3);
+}
+
+.statusText {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.thinking {
+  color: var(--text-muted);
+}
+
+.eval {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  padding: 0 var(--space-5) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.feedEmpty {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.feedItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.feedHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.ply {
+  min-width: 2.2em;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.notation {
+  font-weight: 600;
+}
+
+.feedOpponent .notation {
+  font-weight: 400;
+}
+
+.who {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.pending {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.bestLine {
+  padding-left: calc(2.2em + var(--space-2));
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.comment {
+  padding-left: calc(2.2em + var(--space-2));
+  font-size: var(--text-md);
+}
+
+.commentError {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--tone-critical);
+}
+
+.panelBanner {
+  padding: 0 var(--space-5) var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.hintStep {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

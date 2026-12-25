@@ -1,0 +1,125 @@
+/* 色・余白・角丸・文字はここだけで決める。部品には生の値を書かない。 */
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  --font-piece: "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif;
+
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --leading: 1.6;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+
+  --sidebar-width: 200px;
+  --panel-width: 380px;
+  --titlebar-height: 28px;
+
+  color-scheme: light dark;
+}
+
+:root,
+:root[data-theme="light"] {
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --surface-sunken: #eeede9;
+  --text: #1d1d1f;
+  --text-muted: #5d5d62;
+  --line: #e1e0db;
+  --focus: #2f5d8a;
+
+  --accent: #2f5d8a;
+  --accent-text: #ffffff;
+  --accent-soft: rgb(47 93 138 / 14%);
+
+  --tone-success: #1f6b3b;
+  --tone-success-bg: #e3f1e7;
+  --tone-caution: #7d5200;
+  --tone-caution-bg: #fbf0d9;
+  --tone-critical: #a8261d;
+  --tone-critical-bg: #fbe8e6;
+
+  --board: #e6cf9f;
+  --board-line: #7d6236;
+  --board-label: #5d5d62;
+  --piece: #fbf4e4;
+  --piece-edge: #b39053;
+  --piece-text: #1d1d1f;
+  --piece-promoted: #b3261e;
+  --square-last: rgb(47 93 138 / 22%);
+  --square-target: rgb(29 29 31 / 28%);
+
+  --graph-advantage: rgb(47 93 138 / 22%);
+}
+
+:root[data-theme="dark"] {
+  --bg: #1b1b1d;
+  --surface: #232325;
+  --surface-sunken: #2b2b2e;
+  --text: #f2f2f3;
+  --text-muted: #a8a8ae;
+  --line: #3a3a3d;
+  --focus: #8db4e0;
+
+  --accent: #8db4e0;
+  --accent-text: #0f1c2a;
+  --accent-soft: rgb(141 180 224 / 18%);
+
+  --tone-success: #86d6a0;
+  --tone-success-bg: #1b3325;
+  --tone-caution: #efc46a;
+  --tone-caution-bg: #3a2f15;
+  --tone-critical: #ff9a90;
+  --tone-critical-bg: #3d211e;
+
+  --board: #a88758;
+  --board-line: #3e2e15;
+  --board-label: #a8a8ae;
+  --piece: #f3ead6;
+  --piece-edge: #6f5630;
+  --piece-text: #1d1d1f;
+  --piece-promoted: #a8261d;
+  --square-last: rgb(141 180 224 / 34%);
+  --square-target: rgb(20 20 20 / 40%);
+
+  --graph-advantage: rgb(141 180 224 / 24%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1b1d;
+    --surface: #232325;
+    --surface-sunken: #2b2b2e;
+    --text: #f2f2f3;
+    --text-muted: #a8a8ae;
+    --line: #3a3a3d;
+    --focus: #8db4e0;
+    --accent: #8db4e0;
+    --accent-text: #0f1c2a;
+    --accent-soft: rgb(141 180 224 / 18%);
+    --tone-success: #86d6a0;
+    --tone-success-bg: #1b3325;
+    --tone-caution: #efc46a;
+    --tone-caution-bg: #3a2f15;
+    --tone-critical: #ff9a90;
+    --tone-critical-bg: #3d211e;
+    --board: #a88758;
+    --board-line: #3e2e15;
+    --board-label: #a8a8ae;
+    --piece: #f3ead6;
+    --piece-edge: #6f5630;
+    --piece-text: #1d1d1f;
+    --piece-promoted: #a8261d;
+    --square-last: rgb(141 180 224 / 34%);
+    --square-target: rgb(20 20 20 / 40%);
+    --graph-advantage: rgb(141 180 224 / 24%);
+  }
+}
