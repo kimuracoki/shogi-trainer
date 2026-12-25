@@ -1,5 +1,6 @@
-import type { PlayerProfile, SavedGame } from "../data/types";
+import type { PlayerProfile, SavedGame, WeaknessStatus } from "../data/types";
 import { gradeLabel, type MoveGrade } from "../shogi/evaluation";
+import { type MistakePattern, patternDescription, patternLabel } from "../shogi/features";
 
 /**
  * Claude への頼み方。将棋の判断（どの手が良いか、どう進むか）はエンジンに任せ、
@@ -14,9 +15,21 @@ const RULES = `守ること:
 - 前置き・挨拶・見出し・箇条書き・Markdown を使わない。
 - 生徒の課題に関わる場面では、そのことに触れる。`;
 
+export const statusLabel: Record<WeaknessStatus, string> = {
+  new: "新しく見つかった",
+  persisting: "続いている",
+  improving: "直ってきた",
+  resolved: "克服した",
+};
+
 export function profileBlock(profile: PlayerProfile | null): string {
   if (!profile) return "生徒について: まだ記録がありません。";
-  const weaknesses = profile.weaknesses.map((w) => `・${w.title}: ${w.detail}`).join("\n");
+  const weaknesses = profile.weaknesses
+    .map(
+      (w) =>
+        `・${w.title}（${statusLabel[w.status]}${w.pattern ? `、型: ${w.pattern}` : ""}）: ${w.detail}${w.evidence ? `［根拠: ${w.evidence}］` : ""}`,
+    )
+    .join("\n");
   return `生徒について（これまでの対局から）:
 棋風: ${profile.style}
 課題:
@@ -25,7 +38,7 @@ ${weaknesses || "・まだありません"}
 }
 
 export function moveCoachSystem(profile: PlayerProfile | null): string {
-  return `あなたは将棋の指導者です。生徒は AI と対局中で、あなたの一言を読んでから次の手を考えます。2〜3 文、120 字以内で書きます。
+  return `あなたは将棋の指導者です。生徒は AI と対局中です。判定と最善手は画面に出ているので、繰り返さずに「なぜそうなのか」だけを 2〜3 文、120 字以内で書きます。
 
 ${RULES}
 
@@ -56,13 +69,25 @@ export type UserMoveFacts = PositionFacts & {
   bestPv: string;
   /** 指した手に対する相手の最善の応手からの読み筋 */
   replyPv: string;
+  /** コードで判定した間違いの型 */
+  patterns: MistakePattern[];
+  /** 型が一致した、メモにある課題の見出し */
+  recurringWeakness: string | null;
 };
+
+function patternLines(f: UserMoveFacts): string {
+  const lines = f.patterns.map((p) => `間違いの型: ${patternLabel[p]}（${patternDescription[p]}）`);
+  if (f.recurringWeakness) lines.push(`これは生徒の課題「${f.recurringWeakness}」と同じ型の間違いです。`);
+  return lines.join("\n");
+}
 
 export function userMovePrompt(f: UserMoveFacts): string {
   const isGood = f.grade === "best" || f.grade === "good";
   const task = isGood
-    ? "この手の良かった点を一言、次に考える方針を一言で伝えてください。"
-    : "この手で相手に何を許したのかを読み筋から説明し、最善手の狙いを伝えてください。最善手の名前は出してかまいません。";
+    ? "この手が良い理由を、読み筋から一言で伝えてください。"
+    : f.recurringWeakness
+      ? "前にも出た課題と同じ間違いであることに触れ、この手で相手に何を許したのか、最善手は何を狙っていたのかを読み筋から説明してください。"
+      : "この手で相手に何を許したのか、最善手は何を狙っていたのかを読み筋から説明してください。";
   return `${header(f)}
 
 生徒が ${f.played} と指しました（局面図はこの手を指す前のものです）。
@@ -70,6 +95,7 @@ export function userMovePrompt(f: UserMoveFacts): string {
 エンジンの最善手: ${f.bestMove}
 最善手の読み筋: ${f.bestPv}
 指した手の後に予想される進行: ${f.replyPv}
+${patternLines(f)}
 
 ${task}`;
 }
@@ -116,9 +142,12 @@ export function explainPrompt(f: UserMoveFacts & { moverName: string }): string 
 エンジンの最善手: ${f.bestMove}
 最善手の読み筋: ${f.bestPv}
 指した手の後に予想される進行: ${f.replyPv}
+${patternLines(f)}
 
 この手の意味と、最善手との違いを 3〜4 文で解説してください。`;
 }
+
+const PATTERN_KEYS = Object.keys(patternLabel) as MistakePattern[];
 
 export const summarySchema = {
   type: "object",
@@ -129,15 +158,24 @@ export const summarySchema = {
     profile: {
       type: "object",
       properties: {
-        style: { type: "string", description: "棋風のまとめ。2〜3 文。" },
+        style: { type: "string", description: "棋風のまとめ。2〜3 文。棋風の数字を根拠にする。" },
         strengths: { type: "array", items: { type: "string" }, maxItems: 4 },
         weaknesses: {
           type: "array",
           maxItems: 4,
           items: {
             type: "object",
-            properties: { title: { type: "string" }, detail: { type: "string" } },
-            required: ["title", "detail"],
+            properties: {
+              title: { type: "string" },
+              detail: { type: "string", description: "次の対局で意識できる具体的な形で。" },
+              pattern: {
+                anyOf: [{ type: "string", enum: PATTERN_KEYS }, { type: "null" }],
+                description: "間違いの型の集計に当たる課題なら、その型。当たらなければ null。",
+              },
+              status: { type: "string", enum: ["new", "persisting", "improving", "resolved"] },
+              evidence: { type: "string", description: "根拠の数字（何局で何回、最近と前の比較など）。" },
+            },
+            required: ["title", "detail", "pattern", "status", "evidence"],
           },
         },
         focus: { type: "string", description: "次の対局で意識すること。1 文。" },
@@ -157,53 +195,43 @@ export const summarySchema = {
   required: ["review", "goodPoints", "improvements", "profile"],
 } as const;
 
-export const summarySystem = `あなたは将棋の指導者です。生徒の 1 局を振り返り、講評を書き、生徒の棋風と課題のメモを更新します。
+export const summarySystem = `あなたは将棋の指導者です。生徒の対局の記録を何局分も見て、今回の講評を書き、生徒の棋風と課題のメモを書き直します。
+生徒が対局を重ねるほど、生徒に合った指導になるようにするのがあなたの役目です。
 
 守ること:
-- 根拠は、渡されたエンジンの判定と数字、戦型、これまでの記録だけ。渡されていない手順や局面を作らない。
-- 1 局だけで決めつけない。これまでのメモと今回の結果が食い違うときは、何局分の傾向かを考えて書き直す。
-- 課題は、次の対局で意識できる具体的な形で書く（「終盤が弱い」ではなく「駒得より玉の安全を優先する場面で攻め急ぐ」など）。
-- 戦法の提案は、生徒の戦型ごとの成績と棋風に合うものにし、理由を 1 文で添える。
+- 根拠は、渡されたエンジンの判定、コードで数えた数字（間違いの型、棋風の数字、戦型ごとの成績）、これまでのメモだけ。渡されていない手順や局面を作らない。
+- 1 局だけで決めつけない。数字が何局分の傾向かを見て書く。
+- 課題は前回のメモと突き合わせ、状況を決める。最近の回数が前より減っていれば improving、最近 5 局で一度も出ていなければ resolved、新しく目立つものは new。evidence に比べた数字を書く。
+- 課題は次の対局で意識できる具体的な形で書く（「終盤が弱い」ではなく「囲いが未完成のまま角交換に応じる」など）。
+- 戦法の提案は、戦型ごとの成績・局面ごとの損失・囲いの手数を根拠にし、理由を 1 文で添える。
 - Markdown を使わない。`;
-
-export type RecentRecord = {
-  date: string;
-  result: string;
-  opening: string;
-  castle: string | null;
-  mistakes: number;
-};
 
 export function summaryPrompt(input: {
   game: SavedGame;
   mistakesText: string;
-  recent: RecentRecord[];
-  openingStats: string;
+  featuresText: string;
+  trendsText: string;
+  gamesCount: number;
   profile: PlayerProfile | null;
 }): string {
   const { game } = input;
   const resultName = { win: "勝ち", lose: "負け", draw: "引き分け" }[game.result];
   const s = game.stats;
-  const recent = input.recent
-    .map((r) => `${r.date} ${r.result} ${r.opening}${r.castle ? `・${r.castle}` : ""} 悪手${r.mistakes}`)
-    .join("\n");
   return `今回の対局:
 生徒は${game.userSide === "black" ? "先手" : "後手"}、相手は AI（強さ ${game.level}/10）。結果: ${resultName}（${game.plies.length} 手）
 生徒の戦型: ${game.strategy.own}${game.strategy.ownCastle ? `・${game.strategy.ownCastle}` : ""} ／ 相手: ${game.strategy.opponent}${game.strategy.opponentCastle ? `・${game.strategy.opponentCastle}` : ""}
 平均の勝率損失（ポイント/手）: 序盤 ${s.averageLoss.opening.toFixed(1)}、中盤 ${s.averageLoss.middle.toFixed(1)}、終盤 ${s.averageLoss.endgame.toFixed(1)}
 判定の数: 最善手 ${s.gradeCounts.best}、次善手 ${s.gradeCounts.good}、緩手 ${s.gradeCounts.inaccuracy}、疑問手 ${s.gradeCounts.dubious}、悪手 ${s.gradeCounts.mistake}
 ヒント ${s.hintsUsed} 回、待った ${s.takebacks} 回
+${input.featuresText}
 
 大きく損をした手:
 ${input.mistakesText || "なし"}
 
-戦型ごとの成績（これまで）:
-${input.openingStats || "まだありません"}
-
-最近の対局:
-${recent || "これが最初の対局です"}
+これまでの ${input.gamesCount} 局（今回を含む）の集計:
+${input.trendsText}
 
 ${profileBlock(input.profile)}
 
-講評を書き、メモ（profile）を更新してください。`;
+講評を書き、メモ（profile）を書き直してください。`;
 }

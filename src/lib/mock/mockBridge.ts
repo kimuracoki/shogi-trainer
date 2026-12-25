@@ -105,8 +105,20 @@ const MOCK_SUMMARY = {
     style: "振り飛車で玉を固めてから戦う、手堅い棋風です。駒得を重視し、攻めは慎重です。",
     strengths: ["囲いの組み方が安定している", "駒損をしない"],
     weaknesses: [
-      { title: "角交換後の隙", detail: "角を打ち込まれる場所を残したまま駒組みを進めがち" },
-      { title: "攻守の切り替え", detail: "相手の攻めが速いときに受けへ回るのが一手遅れる" },
+      {
+        title: "角交換後の隙",
+        detail: "角を打ち込まれる場所を残したまま駒組みを進めがち",
+        pattern: "missedThreat",
+        status: "improving",
+        evidence: "駒取りの見落とし 最近5局 0.4回/局、その前 1.2回/局",
+      },
+      {
+        title: "攻守の切り替え",
+        detail: "相手の攻めが速いときに受けへ回るのが一手遅れる",
+        pattern: "kingDanger",
+        status: "persisting",
+        evidence: "王手・寄せの見落とし 最近5局 0.8回/局、その前 0.8回/局",
+      },
     ],
     focus: "角交換のあとは、自陣の打ち込みの隙を確かめてから次の手を考える",
     openingSuggestions: [{ name: "石田流三間飛車", reason: "囲いを固めつつ、飛車を軽くさばく形が今の棋風に合う" }],

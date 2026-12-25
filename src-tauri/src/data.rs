@@ -1,11 +1,11 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 /// 対局の記録・プロフィール・設定は、アプリのデータフォルダの中のファイルとして持つ。
 /// KIF も並べて置くので、ShogiHome など他のソフトでそのまま開ける。
-fn root(app: &AppHandle) -> Result<PathBuf, String> {
+fn root<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|e| e.to_string())
 }
 
@@ -24,7 +24,7 @@ fn is_safe_relative(rel: &str) -> bool {
             .all(|c| matches!(c, Component::Normal(_)))
 }
 
-pub fn coach_workdir(app: &AppHandle) -> Result<PathBuf, String> {
+pub fn coach_workdir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     let dir = root(app)?.join("coach-workdir");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)

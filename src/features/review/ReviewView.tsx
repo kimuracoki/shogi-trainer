@@ -6,6 +6,7 @@ import { explainPrompt, moveCoachSystem } from "../../lib/coach/prompts";
 import { loadGame, saveGame } from "../../lib/data/repository";
 import type { SavedGame } from "../../lib/data/types";
 import { gradeLabel } from "../../lib/shogi/evaluation";
+import { patternLabel } from "../../lib/shogi/features";
 import { boardDiagramAt, moveToJapanese, positionsOf, pvToJapanese, recordFromUsi } from "../../lib/shogi/notation";
 import { useNavigation } from "../../navigation";
 import { Board } from "../board/Board";
@@ -234,9 +235,12 @@ function MoveDetail({ game, ply, showBest, onToggleBest, onChange }: DetailProps
   if (!p || !before || !after) return null;
   const isOwn = p.side === game.userSide;
   const bestNotation = p.bestMove ? moveToJapanese(before, p.bestMove) : "";
+  // 指した後の相手の最善の読み筋は、次の手の検討の読み筋
+  const nextPly = game.plies[ply];
+  const recurring = profile?.weaknesses.find((w) => w.pattern && p.patterns.includes(w.pattern));
 
   async function explain() {
-    if (!claudePath || !p || !before) return;
+    if (!claudePath || !p || !before || !after) return;
     setState("loading");
     setText("");
     try {
@@ -257,7 +261,9 @@ function MoveDetail({ game, ply, showBest, onToggleBest, onChange }: DetailProps
           lossPoints: p.lossPoints,
           bestMove: bestNotation,
           bestPv: pvToJapanese(before, p.bestPv),
-          replyPv: "（振り返りでは省略）",
+          replyPv: nextPly ? pvToJapanese(after, nextPly.bestPv) : "（終局）",
+          patterns: p.patterns,
+          recurringWeakness: recurring?.title ?? null,
         }),
         onText: setText,
       });
@@ -290,6 +296,12 @@ function MoveDetail({ game, ply, showBest, onToggleBest, onChange }: DetailProps
             {showBest ? "指した手に戻す" : "盤で見る"}
           </Button>
         </div>
+      )}
+      {p.patterns.length > 0 && (
+        <p className={styles.meta}>
+          {p.patterns.map((x) => patternLabel[x]).join("・")}
+          {recurring && `（課題「${recurring.title}」と同じ型）`}
+        </p>
       )}
       {p.comment ? (
         <p className={`${styles.comment} selectable`}>{p.comment}</p>

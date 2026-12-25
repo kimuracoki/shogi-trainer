@@ -1,4 +1,5 @@
 import type { MoveGrade } from "../shogi/evaluation";
+import type { GameFeatures, MistakePattern } from "../shogi/features";
 import type { UsiScore } from "../usi/protocol";
 
 export type Side = "black" | "white";
@@ -23,6 +24,8 @@ export type PlyAnalysis = {
   playedScore: UsiScore;
   grade: MoveGrade;
   lossPoints: number;
+  /** 損をした手の、間違いの型（生徒の手だけ） */
+  patterns: MistakePattern[];
   /** 対局中・振り返りで書かれた指南の文 */
   comment?: string;
 };
@@ -33,6 +36,8 @@ export type GameStats = {
   /** 序盤・中盤・終盤それぞれの、自分の手の平均の勝率損失 */
   averageLoss: { opening: number; middle: number; endgame: number };
   gradeCounts: Record<MoveGrade, number>;
+  /** 疑問手・悪手になった自分の手の、間違いの型ごとの数 */
+  patternCounts: Partial<Record<MistakePattern, number>>;
 };
 
 export type GameSummary = {
@@ -43,7 +48,7 @@ export type GameSummary = {
 };
 
 export type SavedGame = {
-  version: 1;
+  version: 2;
   id: string;
   startedAt: string;
   endedAt: string;
@@ -57,26 +62,39 @@ export type SavedGame = {
   plies: PlyAnalysis[];
   stats: GameStats;
   strategy: { own: string; opponent: string; ownCastle: string | null; opponentCastle: string | null };
+  features: GameFeatures;
   summary?: GameSummary;
 };
 
 export type GameListItem = Pick<
   SavedGame,
-  "id" | "startedAt" | "userSide" | "level" | "mode" | "result" | "endReason" | "strategy" | "stats"
+  "id" | "startedAt" | "userSide" | "level" | "mode" | "result" | "endReason" | "strategy" | "stats" | "features"
 > & { plyCount: number };
 
 /** 対局を重ねるごとにコーチが書き直す、本人の棋風と課題のメモ */
 export type PlayerProfile = {
-  version: 1;
+  version: 2;
   updatedAt: string;
   gamesConsidered: number;
   /** 棋風のまとめ（2〜3 文） */
   style: string;
   strengths: string[];
-  weaknesses: { title: string; detail: string }[];
+  weaknesses: Weakness[];
   /** 次の対局で意識すること */
   focus: string;
   openingSuggestions: { name: string; reason: string }[];
+};
+
+export type WeaknessStatus = "new" | "persisting" | "improving" | "resolved";
+
+export type Weakness = {
+  title: string;
+  detail: string;
+  /** コードで数えられる間違いの型に当たるとき、その型（対局中にこの型の手を指したら、課題として指摘する） */
+  pattern: MistakePattern | null;
+  status: WeaknessStatus;
+  /** 根拠（何局で何回、など） */
+  evidence: string;
 };
 
 export type Theme = "system" | "light" | "dark";

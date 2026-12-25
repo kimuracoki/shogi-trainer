@@ -125,3 +125,24 @@
   background: transparent;
   font: inherit;
 }
+
+.status {
+  margin-left: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.status[data-status="improving"],
+.status[data-status="resolved"] {
+  color: var(--tone-success);
+}
+
+.status[data-status="new"] {
+  color: var(--tone-caution);
+}
+
+.evidence {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}

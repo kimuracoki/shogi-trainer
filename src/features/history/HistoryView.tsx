@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Banner, Button } from "../../components/ui";
-import { openingRecords } from "../../lib/data/stats";
+import { statusLabel } from "../../lib/coach/prompts";
+import { openingPerformance, patternTrends, TREND_WINDOW } from "../../lib/data/trends";
 import { useNavigation } from "../../navigation";
 import styles from "./HistoryView.module.css";
 import { useLibrary } from "./libraryStore";
@@ -10,7 +11,8 @@ const RESULT = { win: "勝ち", lose: "負け", draw: "引き分け" } as const;
 export function HistoryView() {
   const { games, profile, state, error, load } = useLibrary();
   const go = useNavigation((s) => s.go);
-  const openings = useMemo(() => openingRecords(games), [games]);
+  const openings = useMemo(() => openingPerformance(games), [games]);
+  const trends = useMemo(() => patternTrends(games), [games]);
 
   if (state === "loading") return <p className={styles.page}>読み込んでいます…</p>;
   if (state === "error") {
@@ -75,7 +77,13 @@ export function HistoryView() {
                 <ul className={`${styles.list} selectable`}>
                   {profile.weaknesses.map((w) => (
                     <li key={w.title}>
-                      <strong>{w.title}</strong>　{w.detail}
+                      <strong>{w.title}</strong>
+                      <span className={styles.status} data-status={w.status}>
+                        {statusLabel[w.status]}
+                      </span>
+                      <br />
+                      {w.detail}
+                      {w.evidence && <span className={styles.evidence}>{w.evidence}</span>}
                     </li>
                   ))}
                 </ul>
@@ -108,7 +116,43 @@ export function HistoryView() {
         </section>
       )}
 
-      {openings.length > 1 && (
+      {trends.length > 0 && (
+        <section className={styles.section} aria-labelledby="trends-heading">
+          <h2 id="trends-heading" className={styles.heading}>
+            間違いの型
+          </h2>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">型</th>
+                <th scope="col" className={styles.num}>
+                  最近{TREND_WINDOW}局
+                </th>
+                <th scope="col" className={styles.num}>
+                  その前の{TREND_WINDOW}局
+                </th>
+                <th scope="col" className={styles.num}>
+                  通算
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {trends.map((t) => (
+                <tr key={t.pattern}>
+                  <td>{t.label}</td>
+                  <td className={`${styles.num} tabular`}>{t.recent.toFixed(1)} 回/局</td>
+                  <td className={`${styles.num} tabular`}>
+                    {t.previous === null ? "—" : `${t.previous.toFixed(1)} 回/局`}
+                  </td>
+                  <td className={`${styles.num} tabular`}>{t.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {openings.length > 0 && (
         <section className={styles.section} aria-labelledby="openings-heading">
           <h2 id="openings-heading" className={styles.heading}>
             戦型ごとの成績
@@ -126,6 +170,9 @@ export function HistoryView() {
                 <th scope="col" className={styles.num}>
                   勝率
                 </th>
+                <th scope="col" className={styles.num}>
+                  囲いの完成
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -136,6 +183,9 @@ export function HistoryView() {
                   <td className={`${styles.num} tabular`}>{o.lose}</td>
                   <td className={`${styles.num} tabular`}>
                     {o.win + o.lose ? `${Math.round((o.win / (o.win + o.lose)) * 100)}%` : "—"}
+                  </td>
+                  <td className={`${styles.num} tabular`}>
+                    {o.castleReadyPly === null ? "組まず" : `${Math.round(o.castleReadyPly)}手目`}
                   </td>
                 </tr>
               ))}

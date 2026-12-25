@@ -1,22 +1,23 @@
 import { Color, exportKIF, type Move, RecordMetadataKey, type Record as ShogiRecord } from "tsshogi";
 import { askCoach } from "../../lib/coach/claude";
 import { summaryPrompt, summarySchema, summarySystem } from "../../lib/coach/prompts";
-import { listGames, newGameId, saveGame, saveProfile } from "../../lib/data/repository";
-import { openingRecords } from "../../lib/data/stats";
+import { computeStats, patternsFor } from "../../lib/data/analysis";
+import { listGames, newGameId, saveGame, saveProfile, toListItem } from "../../lib/data/repository";
+import { featuresText, trendsText } from "../../lib/data/trends";
 import type {
   CoachMode,
   EndReason,
   GameListItem,
   GameResult,
-  GameStats,
   GameSummary,
   PlayerProfile,
   PlyAnalysis,
   SavedGame,
   Side,
 } from "../../lib/data/types";
-import { flip, judgeMove, type MoveGrade, scoreToCp } from "../../lib/shogi/evaluation";
-import { moveToJapanese, positionsOf } from "../../lib/shogi/notation";
+import { flip, judgeMove, scoreToCp } from "../../lib/shogi/evaluation";
+import { gameFeatures, patternLabel } from "../../lib/shogi/features";
+import { moveToJapanese, positionsOf, recordFromUsi } from "../../lib/shogi/notation";
 import { detectStrategy } from "../../lib/shogi/strategy";
 import type { UsiScore } from "../../lib/usi/protocol";
 import { useSettings } from "../settings/settingsStore";
@@ -25,45 +26,6 @@ import type { FeedItem, PostGameState } from "./playStore";
 
 /** 対局後の全手の検討で 1 局面に読む量。対局中の判定より軽くし、1 局を数十秒で終える */
 const REVIEW_NODES = 1_000_000;
-
-/** 序盤・中盤・終盤の境目（手数）。駒の損得で分ける方法もあるが、まずは手数で揃える */
-export const PHASE_BOUNDS = { openingEnd: 40, middleEnd: 90 } as const;
-
-export function phaseOf(ply: number): "opening" | "middle" | "endgame" {
-  if (ply <= PHASE_BOUNDS.openingEnd) return "opening";
-  if (ply <= PHASE_BOUNDS.middleEnd) return "middle";
-  return "endgame";
-}
-
-export function computeStats(plies: PlyAnalysis[], userSide: Side, hintsUsed: number, takebacks: number): GameStats {
-  const own = plies.filter((p) => p.side === userSide);
-  const gradeCounts: Record<MoveGrade, number> = { best: 0, good: 0, inaccuracy: 0, dubious: 0, mistake: 0 };
-  const sums = { opening: [0, 0], middle: [0, 0], endgame: [0, 0] } as Record<string, [number, number]>;
-  for (const p of own) {
-    gradeCounts[p.grade]++;
-    const bucket = sums[phaseOf(p.ply)];
-    if (bucket) {
-      bucket[0] += p.lossPoints;
-      bucket[1] += 1;
-    }
-  }
-  const avg = (k: string) => {
-    const [total, count] = sums[k] ?? [0, 0];
-    return count ? total / count : 0;
-  };
-  return {
-    hintsUsed,
-    takebacks,
-    averageLoss: { opening: avg("opening"), middle: avg("middle"), endgame: avg("endgame") },
-    gradeCounts,
-  };
-}
-
-export function openingStatsText(games: Pick<GameListItem, "strategy" | "result">[]): string {
-  return openingRecords(games)
-    .map((r) => `${r.name}: ${r.win}勝${r.lose}敗${r.draw ? `${r.draw}分` : ""}`)
-    .join("\n");
-}
 
 type PostGameInput = {
   record: ShogiRecord;
@@ -151,7 +113,7 @@ async function analyzeGame(input: PostGameInput, id: string): Promise<SavedGame>
   }
 
   const feedByPly = new Map(input.feed.map((f) => [f.ply, f]));
-  const plies: PlyAnalysis[] = moves.map((move, index) => {
+  const judged: Omit<PlyAnalysis, "patterns">[] = moves.map((move, index) => {
     const ply = index + 1;
     const before = evals[index];
     const after = evals[index + 1];
@@ -194,12 +156,17 @@ async function analyzeGame(input: PostGameInput, id: string): Promise<SavedGame>
   });
 
   const userColor = input.userSide === "black" ? Color.BLACK : Color.WHITE;
+  // 対局中に判定した手は、そのとき見せた型を残す
+  const plies: PlyAnalysis[] = judged.map((p, index) => ({
+    ...p,
+    patterns: feedByPly.get(p.ply)?.patterns ?? patternsFor(judged, index, positions, userColor),
+  }));
   const opponentColor = input.userSide === "black" ? Color.WHITE : Color.BLACK;
   const own = detectStrategy(positions, userColor);
   const opponent = detectStrategy(positions, opponentColor);
 
   return {
-    version: 1,
+    version: 2,
     id,
     startedAt: input.startedAt,
     endedAt: new Date().toISOString(),
@@ -212,6 +179,7 @@ async function analyzeGame(input: PostGameInput, id: string): Promise<SavedGame>
     plies,
     stats: computeStats(plies, input.userSide, input.hintsUsed, input.takebacks),
     strategy: { own: own.opening, opponent: opponent.opening, ownCastle: own.castle, opponentCastle: opponent.castle },
+    features: gameFeatures(positions, usiMoves, userColor),
   };
 }
 
@@ -221,20 +189,22 @@ async function summarize(
   profile: PlayerProfile | null,
   claudePath: string,
 ): Promise<{ summary: GameSummary; profile: PlayerProfile }> {
+  const positions = positionsOf(recordFromUsi(game.usi));
+  const japanese = (ply: number, usi: string) => {
+    const position = positions[ply - 1];
+    return position && usi ? moveToJapanese(position, usi) : usi;
+  };
   const mistakes = game.plies
     .filter((p) => p.side === game.userSide && (p.grade === "mistake" || p.grade === "dubious"))
     .sort((a, b) => b.lossPoints - a.lossPoints)
     .slice(0, 5)
-    .map((p) => `${p.ply}手目 ${p.notation}（勝率 -${p.lossPoints.toFixed(1)}、最善は ${p.bestMove}）`)
+    .map(
+      (p) =>
+        `${p.ply}手目 ${p.notation}（勝率 -${p.lossPoints.toFixed(1)}、最善は ${japanese(p.ply, p.bestMove)}` +
+        `${p.patterns.length ? `、型: ${p.patterns.map((x) => patternLabel[x]).join("・")}` : ""}）`,
+    )
     .join("\n");
-  const resultName = { win: "勝ち", lose: "負け", draw: "引分" };
-  const recent = previous.slice(0, 10).map((g) => ({
-    date: g.startedAt.slice(0, 10),
-    result: resultName[g.result],
-    opening: g.strategy.own,
-    castle: g.strategy.ownCastle,
-    mistakes: g.stats.gradeCounts.mistake,
-  }));
+  const all = [toListItem(game), ...previous];
   const reply = await askCoach({
     claudePath,
     speed: "balanced",
@@ -243,8 +213,9 @@ async function summarize(
     prompt: summaryPrompt({
       game,
       mistakesText: mistakes,
-      recent,
-      openingStats: openingStatsText([...previous, game]),
+      featuresText: featuresText(game.features),
+      trendsText: trendsText(all),
+      gamesCount: all.length,
       profile,
     }),
     jsonSchema: summarySchema,
@@ -261,9 +232,9 @@ async function summarize(
   return {
     summary: { review: out.review, goodPoints: out.goodPoints, improvements: out.improvements },
     profile: {
-      version: 1,
+      version: 2,
       updatedAt: new Date().toISOString(),
-      gamesConsidered: previous.length + 1,
+      gamesConsidered: all.length,
       ...out.profile,
     },
   };

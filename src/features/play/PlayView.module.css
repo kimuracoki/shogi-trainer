@@ -132,6 +132,37 @@
   font-size: var(--text-md);
 }
 
+.recurring {
+  padding-left: calc(2.2em + var(--space-2));
+  font-size: var(--text-sm);
+  color: var(--tone-caution);
+}
+
+/* 古い手の「なぜ？」は、行に触れたときだけ出す（全部の手に並べると流れが読みにくい） */
+.ask {
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: var(--space-1) var(--space-2);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
+  min-height: 28px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.ask:hover {
+  background: var(--surface-sunken);
+}
+
+.latest .ask,
+.feedItem:hover .ask,
+.feedItem:focus-within .ask {
+  opacity: 1;
+}
+
 .commentError {
   display: block;
   font-size: var(--text-sm);

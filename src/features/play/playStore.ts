@@ -2,8 +2,10 @@ import { Color, type ImmutablePosition, type Move, Record, SpecialMoveType } fro
 import { create } from "zustand";
 import { askCoach } from "../../lib/coach/claude";
 import { hintPrompt, moveCoachSystem, opponentMovePrompt, userMovePrompt } from "../../lib/coach/prompts";
+import { isCountedMistake } from "../../lib/data/analysis";
 import type { CoachMode, EndReason, GameResult, PlayerProfile, Side } from "../../lib/data/types";
 import { flip, judgeMove, type MoveGrade, scoreToCp, winRate } from "../../lib/shogi/evaluation";
+import { detectPatterns, type MistakePattern } from "../../lib/shogi/features";
 import { legalMoves } from "../../lib/shogi/movegen";
 import { boardDiagramAt, moveToJapanese, pvToJapanese } from "../../lib/shogi/notation";
 import { chooseMove, levelConfig } from "../../lib/shogi/opponent";
@@ -36,6 +38,12 @@ export type FeedItem = {
   bestScore?: UsiScore;
   bestPv?: string[];
   playedScore?: UsiScore;
+  /** 生徒の疑問手・悪手の、間違いの型 */
+  patterns?: MistakePattern[];
+  /** 型が一致した、メモにある課題の見出し */
+  recurringWeakness?: string | null;
+  /** 「なぜ？」で解説を頼めるか（頼むための読みがそろったら true） */
+  canExplain?: boolean;
   comment: string;
   commentState: CommentState;
   commentError?: string;
@@ -74,6 +82,8 @@ type PlayState = {
   startGame(options: { userSide: Side; level: number; mode: CoachMode }): Promise<void>;
   playUserMove(move: Move): Promise<void>;
   requestHint(): void;
+  /** その手の解説を頼む（自動では解説しない手のため） */
+  explain(ply: number): void;
   takeback(): void;
   resign(): void;
   backToSetup(): void;
@@ -86,6 +96,8 @@ let generation = 0;
 let profile: PlayerProfile | null = null;
 let analysisPromise: Promise<SearchResult | null> | null = null;
 const commentControllers = new Set<AbortController>();
+/** 手ごとの、解説を頼む指示文の作り方。読みがそろった時点の局面で作り、頼まれたときに呼ぶ */
+const explainPrompts = new Map<number, () => string>();
 
 export function currentRecord(): Record {
   return record;
@@ -233,25 +245,27 @@ export const usePlay = create<PlayState>((set, get) => {
     const result = await analysisPromise;
     if (!result || gen !== generation) return;
 
-    // 相手の手の狙いを、生徒の手番の読みがそろってから説明する
+    // 相手の手は自動では解説しない。生徒の手番の読みがそろったら「なぜ？」で頼めるようにする
     const last = get().feed.at(-1);
-    if (last && !last.byUser && coachEnabled()) {
+    if (last && !last.byUser) {
       const best = result.lines[0];
       const before = record.position.clone();
       const opponentPv = last.bestPv ?? [];
-      const ply = record.current.ply;
-      void comment(
-        last.ply,
+      const diagram = boardDiagramAt(positionArg(), record.current.ply);
+      const recent = recentMoves(6);
+      const userSideName = get().userSide === "black" ? "先手" : "後手";
+      explainPrompts.set(last.ply, () =>
         opponentMovePrompt({
-          diagram: boardDiagramAt(positionArg(), ply),
-          recentMoves: recentMoves(6),
-          userSideName: get().userSide === "black" ? "先手" : "後手",
+          diagram,
+          recentMoves: recent,
+          userSideName,
           played: last.notation,
           expectedPv: pvToJapanese(before, opponentPv.slice(1)),
           bestReplyPv: best ? pvToJapanese(before, best.pv) : "",
           situation: situationText(best?.score),
         }),
       );
+      updateFeed(last.ply, { canExplain: true });
     }
   }
 
@@ -342,6 +356,20 @@ export const usePlay = create<PlayState>((set, get) => {
     const verdict = judgeMove(scoreToCp(best.score), scoreToCp(playedScore), best.pv[0] === usi);
     const item = get().feed.find((f) => f.ply === ply);
     if (!item) return;
+    const mistake = isCountedMistake(verdict.grade);
+    const patterns = mistake
+      ? detectPatterns({
+          before,
+          played: usi,
+          bestPv: best.pv,
+          bestScore: best.score,
+          replyPv: afterLine?.pv ?? [],
+          playedScore,
+          ply,
+        })
+      : [];
+    const recurring =
+      profile?.weaknesses.find((w) => w.pattern && w.status !== "resolved" && patterns.includes(w.pattern)) ?? null;
     updateFeed(ply, {
       grade: verdict.grade,
       lossPoints: verdict.lossPoints,
@@ -350,22 +378,26 @@ export const usePlay = create<PlayState>((set, get) => {
       bestScore: best.score,
       bestPv: best.pv,
       playedScore,
+      patterns,
+      recurringWeakness: recurring?.title ?? null,
+      canExplain: true,
     });
-    if (!coachEnabled()) return;
-    void comment(
-      ply,
-      userMovePrompt({
-        diagram: boardDiagramAt(positionAfter, ply - 1),
-        recentMoves: recent,
-        userSideName: get().userSide === "black" ? "先手" : "後手",
-        played: item.notation,
-        grade: verdict.grade,
-        lossPoints: verdict.lossPoints,
-        bestMove: moveToJapanese(before, best.pv[0]),
-        bestPv: pvToJapanese(before, best.pv),
-        replyPv: afterLine ? pvToJapanese(afterPosition, afterLine.pv) : "（詰み）",
-      }),
-    );
+    const facts = {
+      diagram: boardDiagramAt(positionAfter, ply - 1),
+      recentMoves: recent,
+      userSideName: get().userSide === "black" ? ("先手" as const) : ("後手" as const),
+      played: item.notation,
+      grade: verdict.grade,
+      lossPoints: verdict.lossPoints,
+      bestMove: moveToJapanese(before, best.pv[0]),
+      bestPv: pvToJapanese(before, best.pv),
+      replyPv: afterLine ? pvToJapanese(afterPosition, afterLine.pv) : "（詰み）",
+      patterns,
+      recurringWeakness: recurring?.title ?? null,
+    };
+    explainPrompts.set(ply, () => userMovePrompt(facts));
+    // 自動で解説するのは、疑問手・悪手だけ。判定と最善手は言葉にしなくても画面で分かる
+    if (mistake && coachEnabled()) void comment(ply, userMovePrompt(facts));
   }
 
   return {
@@ -389,6 +421,7 @@ export const usePlay = create<PlayState>((set, get) => {
       if (get().phase === "starting") return;
       generation++;
       cancelComments();
+      explainPrompts.clear();
       record = new Record();
       set({
         phase: "starting",
@@ -486,6 +519,13 @@ export const usePlay = create<PlayState>((set, get) => {
               hint: { ...st.hint, state: "error", error: error instanceof Error ? error.message : String(error) },
             })),
         );
+    },
+
+    explain(ply) {
+      const build = explainPrompts.get(ply);
+      const item = get().feed.find((f) => f.ply === ply);
+      if (!build || !item || item.commentState === "loading" || item.commentState === "done") return;
+      void comment(ply, build());
     },
 
     takeback() {

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::thread;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// 子プロセスの標準出力を 1 行ずつイベントとして画面に流す。
 /// 将棋エンジン（USI）と Claude Code の CLI の両方がこれを使う。
@@ -43,7 +43,7 @@ pub struct Spawn<'a> {
 }
 
 impl ProcessTable {
-    pub fn spawn(&self, app: &AppHandle, spec: Spawn) -> Result<(), String> {
+    pub fn spawn<R: Runtime>(&self, app: &AppHandle<R>, spec: Spawn) -> Result<(), String> {
         let mut children = self.children.lock().map_err(|e| e.to_string())?;
         if children.contains_key(spec.id) {
             return Err(format!("{} は既に起動しています", spec.id));

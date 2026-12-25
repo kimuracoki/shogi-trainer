@@ -56,10 +56,17 @@ for (const theme of ["light", "dark"]) {
     ["7七", "7六"],
     ["2七", "2六"],
     ["6七", "6六"],
-    ["2六", "2五"],
   ])
     await move(page, from, to);
+  await drag(page, "2六", "2五");
+  // ドラッグで指せていれば、2五に先手の歩がある
+  await page.getByRole("button", { name: /^2五 先手の歩/ }).waitFor({ timeout: 10_000 });
   await page.getByText("あなたの番").waitFor();
+  await page.waitForTimeout(800);
+  await page
+    .getByRole("button", { name: /の解説を聞く$/ })
+    .last()
+    .click();
   await page.waitForTimeout(1500);
   await shot(page, theme, "02-playing");
 

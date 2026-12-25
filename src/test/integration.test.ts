@@ -64,6 +64,8 @@ describe.runIf(process.env.INTEGRATION === "1")("結合（エンジンと Claude
         bestMove: pvToJapanese(record.position, best.pv, 1),
         bestPv: pvToJapanese(record.position, best.pv),
         replyPv: "（省略）",
+        patterns: [],
+        recurringWeakness: null,
       }),
     });
     process.stdout.write(`判定: ${verdict.grade} ${verdict.lossPoints.toFixed(1)} / 解説: ${text.text}\n`);

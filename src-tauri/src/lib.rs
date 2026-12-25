@@ -4,7 +4,7 @@ mod process;
 use std::path::{Path, PathBuf};
 
 use process::{ProcessTable, Spawn};
-use tauri::{AppHandle, Manager, RunEvent, State};
+use tauri::{AppHandle, Manager, RunEvent, Runtime, State};
 
 const ENGINE_LINE: &str = "engine://line";
 const ENGINE_EXIT: &str = "engine://exit";
@@ -65,8 +65,8 @@ struct CoachRequest {
 /// Claude Code を、道具も設定も読まない素の状態で 1 回だけ動かす。
 /// 本人の CLAUDE.md・MCP・hook を読ませないのは、解説が本人の開発用の設定に引きずられないようにするため。
 #[tauri::command]
-fn coach_run(
-    app: AppHandle,
+fn coach_run<R: Runtime>(
+    app: AppHandle<R>,
     table: State<ProcessTable>,
     request: CoachRequest,
 ) -> Result<(), String> {
@@ -191,4 +191,59 @@ pub fn run() {
             handle.state::<ProcessTable>().kill_all();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+    use tauri::Listener;
+
+    /// 本物の Claude Code を、画面と同じ coach_run から呼ぶ。利用枠を使うので手で回す:
+    /// `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored coach_run`
+    #[test]
+    #[ignore]
+    fn coach_run_streams_a_result() {
+        let app = tauri::test::mock_builder()
+            .manage(ProcessTable::default())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("mock app");
+        let (tx, rx) = mpsc::channel::<String>();
+        let tx_exit = tx.clone();
+        app.listen(COACH_LINE, move |e| {
+            let _ = tx.send(format!("line {}", e.payload()));
+        });
+        app.listen(COACH_EXIT, move |e| {
+            let _ = tx_exit.send(format!("exit {}", e.payload()));
+        });
+        let claude = find_claude().expect("claude が見つからない");
+        coach_run(
+            app.handle().clone(),
+            app.state::<ProcessTable>(),
+            CoachRequest {
+                id: "coach-test".into(),
+                claude_path: claude,
+                model: "haiku".into(),
+                effort: "low".into(),
+                system: "一言で答える。".into(),
+                prompt: "こんにちは".into(),
+                json_schema: None,
+            },
+        )
+        .expect("coach_run");
+        let mut got_result = false;
+        loop {
+            let msg = rx
+                .recv_timeout(Duration::from_secs(90))
+                .expect("イベントが来ない");
+            if msg.starts_with("line") && msg.contains(r#"\"type\":\"result\""#) {
+                got_result = true;
+            }
+            if msg.starts_with("exit") {
+                assert!(got_result, "result の前に終了した: {msg}");
+                break;
+            }
+        }
+    }
 }

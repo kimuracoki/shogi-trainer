@@ -3,6 +3,7 @@ import { Color, type Move } from "tsshogi";
 import { Banner, Button, ConfirmDialog, Field, GradeLabel, Segmented } from "../../components/ui";
 import type { CoachMode, Side } from "../../lib/data/types";
 import { formatScore, gradeLabel } from "../../lib/shogi/evaluation";
+import { patternLabel } from "../../lib/shogi/features";
 import { LEVELS, levelConfig } from "../../lib/shogi/opponent";
 import { useNavigation } from "../../navigation";
 import { Board, type BoardArrow } from "../board/Board";
@@ -173,8 +174,8 @@ function CoachPanel() {
             {play.userSide === "black" ? "あなたの先手です。駒を選んで指してください。" : "AI の先手です。"}
           </li>
         )}
-        {play.feed.map((item) => (
-          <FeedRow key={item.ply} item={item} guided={guided} />
+        {play.feed.map((item, i) => (
+          <FeedRow key={item.ply} item={item} guided={guided} latest={i === play.feed.length - 1} />
         ))}
       </ol>
 
@@ -257,13 +258,31 @@ function StatusLine() {
   );
 }
 
-function FeedRow({ item, guided }: { item: FeedItem; guided: boolean }) {
+function FeedRow({ item, guided, latest }: { item: FeedItem; guided: boolean; latest: boolean }) {
+  const explain = usePlay((s) => s.explain);
+  const claudePath = useSettings((s) => s.settings.claudePath);
+  const canAsk =
+    guided && !!claudePath && item.canExplain && (item.commentState === "none" || item.commentState === "error");
+  const notes = [item.bestNotation && item.grade !== "best" ? `最善は ${item.bestNotation}` : null]
+    .concat((item.patterns ?? []).map((p) => patternLabel[p]))
+    .filter(Boolean)
+    .join("・");
   return (
-    <li className={`${styles.feedItem} ${item.byUser ? "" : styles.feedOpponent}`}>
+    <li className={`${styles.feedItem} ${item.byUser ? "" : styles.feedOpponent} ${latest ? styles.latest : ""}`}>
       <div className={styles.feedHead}>
         <span className={`${styles.ply} tabular`}>{item.ply}</span>
         <span className={styles.notation}>{item.notation}</span>
         {!item.byUser && <span className={styles.who}>AI</span>}
+        {canAsk && (
+          <button
+            type="button"
+            className={styles.ask}
+            onClick={() => explain(item.ply)}
+            aria-label={`${item.notation} の解説を聞く`}
+          >
+            なぜ？
+          </button>
+        )}
         <span className={styles.spacer} />
         {guided && item.byUser && item.grade && (
           <GradeLabel grade={item.grade}>
@@ -275,9 +294,8 @@ function FeedRow({ item, guided }: { item: FeedItem; guided: boolean }) {
         )}
         {guided && item.byUser && !item.grade && <span className={styles.pending}>判定中</span>}
       </div>
-      {guided && item.byUser && item.grade && item.grade !== "best" && item.bestNotation && (
-        <p className={styles.bestLine}>最善は {item.bestNotation}</p>
-      )}
+      {guided && item.byUser && item.grade && notes && <p className={styles.bestLine}>{notes}</p>}
+      {guided && item.recurringWeakness && <p className={styles.recurring}>前にも出た課題: {item.recurringWeakness}</p>}
       {guided && item.commentState !== "none" && (
         <p className={`${styles.comment} selectable`}>
           {item.comment ||

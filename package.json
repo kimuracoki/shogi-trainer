@@ -12,7 +12,7 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "test": "vitest run",
-    "test:integration": "INTEGRATION=1 vitest run src/test/integration.test.ts",
+    "test:integration": "INTEGRATION=1 vitest run src/test/integration.test.ts src/test/playFlow.test.ts",
     "ui-shots": "node scripts/ui-shots.mjs"
   },
   "dependencies": {
